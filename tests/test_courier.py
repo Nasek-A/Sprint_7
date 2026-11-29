@@ -6,76 +6,70 @@ from data import (
     NOT_ENOUGH_DATA_FOR_COURIER_MESSAGE
 )
 
-from helpers.helpers import create_courier
+from helpers.api import create_courier
 
 
 @allure.feature("Создание курьера")
-@allure.title("Успешное создание курьера")
-def test_create_courier_success(courier_payload):
-    """Проверяет код ответа и тело успешной регистрации."""
-    response = create_courier(courier_payload)
+class TestCourierCreate:
 
-    assert response.status_code == 201
-    assert response.json() == {"ok": True}
+    @allure.title("Успешное создание курьера")
+    def test_create_courier_success(self, courier_payload):
+        """Проверяет успешную регистрацию курьера."""
+        response = create_courier(courier_payload)
 
+        assert response.status_code == 201
+        assert response.json() == {"ok": True}
 
-@allure.feature("Создание курьера")
-@allure.title("Нельзя создать двух одинаковых курьеров")
-def test_create_two_identical_couriers(courier):
-    """Проверяет запрет повторной регистрации одного логина."""
-    payload = {
-        "login": courier[0],
-        "password": courier[1],
-        "firstName": courier[2]
-    }
+    @allure.title("Нельзя создать двух одинаковых курьеров")
+    def test_create_two_identical_couriers(self, courier):
+        """Проверяет запрет повторной регистрации одного логина."""
+        payload = {
+            "login": courier[0],
+            "password": courier[1],
+            "firstName": courier[2]
+        }
 
-    response = create_courier(payload)
+        response = create_courier(payload)
 
-    assert response.status_code == 409
-    assert COURIER_ALREADY_EXISTS_MESSAGE in response.json()["message"]
+        assert response.status_code == 409
+        assert COURIER_ALREADY_EXISTS_MESSAGE in response.json()["message"]
 
+    @allure.title("Нельзя повторно использовать логин с другими данными")
+    def test_create_courier_existing_login_different_data(self, courier):
+        """Проверяет запрет существующего логина с другими данными."""
+        payload = {
+            "login": courier[0],
+            "password": "different_password",
+            "firstName": "DifferentName"
+        }
 
-@allure.feature("Создание курьера")
-@allure.title("Нельзя повторно использовать логин с другими данными")
-def test_create_courier_existing_login_different_data(courier):
-    """Проверяет запрет существующего логина с другим паролем и именем."""
-    payload = {
-        "login": courier[0],
-        "password": "different_password",
-        "firstName": "DifferentName"
-    }
+        response = create_courier(payload)
 
-    response = create_courier(payload)
+        assert response.status_code == 409
+        assert COURIER_ALREADY_EXISTS_MESSAGE in response.json()["message"]
 
-    assert response.status_code == 409
-    assert COURIER_ALREADY_EXISTS_MESSAGE in response.json()["message"]
+    @allure.title("Нельзя создать курьера без логина")
+    def test_create_courier_without_login(self):
+        """Проверяет обязательность поля login."""
+        payload = {
+            "password": "123456",
+            "firstName": "Test"
+        }
 
+        response = create_courier(payload)
 
-@allure.feature("Создание курьера")
-@allure.title("Нельзя создать курьера без логина")
-def test_create_courier_without_login():
-    """Проверяет обязательность поля login."""
-    payload = {
-        "password": "123456",
-        "firstName": "Test"
-    }
+        assert response.status_code == 400
+        assert response.json()["message"] == NOT_ENOUGH_DATA_FOR_COURIER_MESSAGE
 
-    response = create_courier(payload)
+    @allure.title("Нельзя создать курьера без пароля")
+    def test_create_courier_without_password(self):
+        """Проверяет обязательность поля password."""
+        payload = {
+            "login": f"test_{uuid.uuid4().hex}",
+            "firstName": "Test"
+        }
 
-    assert response.status_code == 400
-    assert response.json()["message"] == NOT_ENOUGH_DATA_FOR_COURIER_MESSAGE
+        response = create_courier(payload)
 
-
-@allure.feature("Создание курьера")
-@allure.title("Нельзя создать курьера без пароля")
-def test_create_courier_without_password():
-    """Проверяет обязательность поля password."""
-    payload = {
-        "login": f"test_{uuid.uuid4().hex}",
-        "firstName": "Test"
-    }
-
-    response = create_courier(payload)
-
-    assert response.status_code == 400
-    assert response.json()["message"] == NOT_ENOUGH_DATA_FOR_COURIER_MESSAGE
+        assert response.status_code == 400
+        assert response.json()["message"] == NOT_ENOUGH_DATA_FOR_COURIER_MESSAGE

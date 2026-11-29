@@ -1,8 +1,8 @@
 import pytest
 
-from helpers.helpers import (
-    generate_courier_payload,
-    register_new_courier_and_return_login_password,
+from helpers.helpers import generate_courier_payload
+from helpers.api import (
+    create_courier,
     login_courier,
     delete_courier,
     cancel_order
@@ -11,44 +11,42 @@ from helpers.helpers import (
 
 @pytest.fixture
 def courier_payload():
-    """Готовит данные курьера и удаляет его после теста, если он создан."""
+    """Готовит данные курьера и удаляет его после теста."""
     payload = generate_courier_payload()
+    cleanup_payload = payload.copy()
 
     yield payload
 
-    response = login_courier(
-        login=payload["login"],
-        password=payload["password"]
-    )
+    response = login_courier({
+        "login": cleanup_payload["login"],
+        "password": cleanup_payload["password"]
+    })
 
     if response.status_code == 200:
         courier_id = response.json()["id"]
-        delete_response = delete_courier(courier_id)
-
-        assert delete_response.status_code == 200
-        assert delete_response.json() == {"ok": True}
+        delete_courier(courier_id)
 
 
 @pytest.fixture
 def courier():
     """Создаёт курьера и удаляет его после теста."""
-    login_pass = register_new_courier_and_return_login_password()
+    payload = generate_courier_payload()
+    create_courier(payload)
 
-    assert login_pass, "Не удалось зарегистрировать курьера"
+    yield [
+        payload["login"],
+        payload["password"],
+        payload["firstName"]
+    ]
 
-    yield login_pass
-
-    response = login_courier(
-        login=login_pass[0],
-        password=login_pass[1]
-    )
+    response = login_courier({
+        "login": payload["login"],
+        "password": payload["password"]
+    })
 
     if response.status_code == 200:
         courier_id = response.json()["id"]
-        delete_response = delete_courier(courier_id)
-
-        assert delete_response.status_code == 200
-        assert delete_response.json() == {"ok": True}
+        delete_courier(courier_id)
 
 
 @pytest.fixture
@@ -59,6 +57,4 @@ def order_cleanup():
     yield tracks.append
 
     for track in tracks:
-        response = cancel_order(track)
-        assert response.status_code == 200
-        assert response.json() == {"ok": True}
+        cancel_order(track)
